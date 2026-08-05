@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Agents vs. Agentic — The Memory Problem</title>
+<style>
+  :root {
+    --bg:#070a12; --bg-2:#0b1020;
+    --panel:rgba(17,24,44,.72); --panel-2:rgba(22,31,56,.72);
+    --stroke:rgba(130,150,210,.16); --stroke-strong:rgba(130,155,220,.32);
+    --text:#e6ebff; --text-dim:#aeb9e0; --text-faint:#6b769d;
+    --accent:#5b8cff; --accent-2:#22d3ee;
+    --grad:linear-gradient(135deg,#5b8cff,#22d3ee);
+    --ok:#34d399; --warn:#fbbf24; --bad:#fb7185; --hall:#ff7ac3;
+    --mono:"SFMono-Regular","Cascadia Mono",Consolas,"Roboto Mono",monospace;
+    --sans:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:var(--sans); color:var(--text); min-height:100vh; overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(1200px 700px at 80% -10%, rgba(91,140,255,.16), transparent 60%),
+      radial-gradient(900px 600px at 10% 110%, rgba(34,211,238,.12), transparent 55%),
+      var(--bg);
+  }
+  header{
+    position:sticky; top:0; z-index:50; display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+    padding:14px 26px; background:rgba(7,10,18,.75); backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--stroke);
+  }
+  .brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+  .logo{width:40px;height:40px;border-radius:11px;flex:none;background:var(--grad);
+    display:grid;place-items:center;font-weight:800;color:#061014;font-size:16px;
+    box-shadow:0 6px 20px rgba(91,140,255,.35)}
+  .brand h1{font-size:17px;font-weight:700;letter-spacing:.2px}
+  .brand .sub{font-size:11px;color:var(--text-faint);margin-top:1px}
+  .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .seg{display:inline-flex;padding:3px;background:var(--panel-2);border:1px solid var(--stroke);border-radius:12px}
+  .seg button{border:0;background:transparent;color:var(--text-faint);font:600 12px var(--sans);
+    padding:7px 13px;border-radius:9px;cursor:pointer;transition:all .18s}
+  .seg button.active{background:var(--grad);color:#05060a}
+  .seg button:not(.active):hover{color:var(--text)}
+  .field{display:flex;align-items:center;gap:8px}
+  .field label{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--text-faint);font-weight:700;white-space:nowrap}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:104px;height:4px;border-radius:4px;
+    background:#242d47;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;
+    border-radius:50%;background:var(--accent);border:2px solid #0b1020;box-shadow:0 0 0 3px rgba(91,140,255,.25);cursor:pointer}
+  .val{min-width:24px;text-align:center;font-family:var(--mono);color:var(--text)}
+  .btn{border:0;border-radius:11px;padding:10px 18px;cursor:pointer;font:700 13px var(--sans);
+    display:inline-flex;align-items:center;gap:8px;transition:all .18s;
+    background:var(--grad);color:#06070b;box-shadow:0 6px 20px rgba(91,140,255,.3)}
+  .btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
+  .btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .btn.ghost{background:transparent;border:1px solid var(--stroke-strong);color:var(--text);box-shadow:none;font-weight:600}
+  .btn.ghost:hover{border-color:var(--accent);color:var(--accent)}
+
+  main{max-width:1320px;margin:0 auto;padding:26px 28px 60px}
+  .intro{display:grid;grid-template-columns:1fr auto;gap:22px;align-items:center;margin-bottom:20px}
+  .intro h2{font-size:25px;font-weight:750;letter-spacing:-.02em;line-height:1.15}
+  .intro h2 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .intro p{margin-top:10px;color:var(--text-faint);max-width:650px;font-size:13.5px;line-height:1.65}
+  .taskcard{background:var(--panel);border:1px solid var(--stroke);border-radius:var(--r);padding:14px 18px;font-size:13px;min-width:290px;max-width:330px}
+  .taskcard .k{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--accent-2);font-weight:700}
+  .taskcard .v{margin-top:6px;font-family:var(--mono);color:var(--text);line-height:1.5;font-size:12.5px}
+
+  .panel{background:var(--panel);border:1px solid var(--stroke);border-radius:16px;backdrop-filter:blur(10px)}
+  .panel-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--stroke);flex-wrap:wrap}
+  .panel-title{font-weight:700;font-size:13px;letter-spacing:.3px}
+  .panel-sub{font-size:11px;color:var(--text-faint);font-weight:500;margin-left:auto;font-family:var(--mono)}
+  .lanes{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .badge{font-size:10.5px;font-weight:800;padding:3px 11px;border-radius:20px;letter-spacing:.4px}
+  .badge.single{background:rgba(34,211,238,.14);color:#5fe3ff;border:1px solid rgba(34,211,238,.35)}
+  .badge.agentic{background:rgba(251,191,36,.12);color:#ffd27a;border:1px solid rgba(251,191,36,.38)}
+
+  .truth{margin-bottom:14px;padding:16px 18px}
+  .gt-title{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint);font-weight:700;margin-bottom:12px}
+  .gt-title b{color:var(--ok)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{padding:7px 12px;border-radius:10px;font-size:11.5px;line-height:1.35;border:1px solid var(--stroke);
+    background:var(--panel-2);color:var(--text);transition:all .35s ease;max-width:100%}
+  .chip .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;background:var(--ok);box-shadow:0 0 8px rgba(52,211,153,.6)}
+  .chip.lost{opacity:.32;text-decoration:line-through;text-decoration-color:rgba(235,235,235,.5)}
+  .chip.lost .dot{background:var(--text-faint);box-shadow:none}
+  .chip.halluc{border-color:rgba(255,122,201,.55);background:rgba(255,113,155,.08);color:#ffd0e1}
+
+  .agent-scene{padding:18px;display:flex;flex-direction:column;gap:18px}
+  .stage-holder{display:flex;gap:16px;align-items:center;padding:14px;border-radius:14px;
+    background:var(--panel-2);border:1px solid var(--stroke)}
+  .stage-holder .icon{width:48px;height:48px;border-radius:13px;flex:none;background:var(--grad);
+    display:grid;place-items:center;font-size:21px;font-weight:800;color:#05060a}
+  .stage-holder .meta{flex:1;min-width:0}
+  .stage-holder .nm{font-weight:700;font-size:14px}
+  .stage-holder .ds{font-size:11px;color:var(--text-faint);margin-top:3px;line-height:1.4}
+  .stage-holder .ctx{flex:1;max-width:300px}
+
+  .ctx{display:flex;flex-direction:column;gap:5px}
+  .ctx .lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.5px}
+  .ctx .lbl b{font-family:var(--mono);color:var(--text);text-transform:none;letter-spacing:0}
+  .track{height:8px;border-radius:6px;background:#101631;overflow:hidden}
+  .fill{height:100%;width:0%;border-radius:6px;transition:width .4s ease;background:linear-gradient(90deg,#2f9efc,#22d3ee)}
+  .fill.hot{background:linear-gradient(90deg,#fb923c,#fb7185)}
+  .fill.danger{background:linear-gradient(90deg,#fb7185,#f43f5e)}
+
+  .nodes{display:flex;align-items:stretch;gap:6px;overflow-x:auto;padding-bottom:6px}
+  .nodes::-webkit-scrollbar{height:6px}
+  .nodes::-webkit-scrollbar-thumb{background:#26304b;border-radius:6px}
+  .node{flex:1;min-width:118px;padding:12px;border-radius:13px;background:var(--panel-2);
+    border:1px solid var(--stroke);opacity:.38;transition:all .3s ease;transform:translateY(0)}
+  .node.active{opacity:1;border-color:var(--accent);box-shadow:0 0 0 3px rgba(91,140,255,.12),0 8px 22px rgba(91,140,255,.18);transform:translateY(-2px)}
+  .node .role{font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent-2);font-weight:800}
+  .node .n{font-weight:700;font-size:12px;margin-top:3px}
+  .node .note{font-size:10px;color:var(--text-faint);margin-top:4px;line-height:1.3;min-height:26px}
+  .node .ctx{margin-top:8px}
+  .node .hopstat{font-size:9.5px;font-family:var(--mono);margin-top:6px;min-height:12px;color:var(--warn)}
+  .node .hopstat.good{color:var(--ok)}
+  .arrow{align-self:center;color:var(--accent-2);font-size:15px;flex:none;font-weight:800}
+
+  .handoff{display:flex;flex-direction:column;gap:8px;align-items:stretch;margin-bottom:2px;padding:12px 16px;border-radius:12px;
+    border:1px solid rgba(255,122,60,.55);border-left:4px solid var(--warn);
+    background:linear-gradient(135deg,rgba(251,191,36,.13),rgba(255,122,201,.10));
+    opacity:0;transform:translateY(6px) scale(.98);transition:all .45s cubic-bezier(.2,.8,.2,1);
+    pointer-events:none;min-height:44px}
+  .handoff.show{opacity:1;transform:none;box-shadow:0 8px 26px rgba(251,191,36,.18);pointer-events:auto}
+  .handoff .ho-head{display:flex;align-items:center;gap:12px}
+  .handoff .ho-ico{font-size:20px;color:var(--warn);animation:nudge 1s infinite;flex:none}
+  @keyframes nudge{0%{transform:translateX(-2px)}50%{transform:translateX(2px)}100%{transform:translateX(-2px)}}
+  .handoff .ho-txt{font-weight:800;font-size:13px;color:var(--text);letter-spacing:.2px}
+  .handoff .ho-d{font-size:11px;color:var(--text-dim);margin-left:12px;font-weight:700;white-space:nowrap}
+  .handoff .ho-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .handoff .go{padding:8px 16px;font-size:12.5px;box-shadow:0 6px 18px rgba(251,191,36,.35);
+    background:linear-gradient(135deg,#fbbf24,#fb7185);color:#24110b}
+  .handoff .go:hover{filter:brightness(1.08)}
+  .handoff .skip{padding:7px 12px;font-size:11px;box-shadow:none;border-color:var(--stroke-strong)}
+  .handoff .ho-details{display:grid;gap:6px;padding:2px 2px 0}
+  .handoff .hd-group{border-top:1px dashed rgba(255,255,255,.12);padding-top:6px}
+  .handoff .hd-label{font-size:10px;text-transform:uppercase;letter-spacing:.7px;font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+  .handoff .hd-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+  .handoff .hd-items{display:flex;flex-wrap:wrap;gap:6px}
+  .handoff .hd-item{font-size:11px;padding:4px 9px;border-radius:8px;line-height:1.3;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.08)}
+  .handoff .hd-item.lost{color:#ffd9a8;border-color:rgba(251,191,36,.35)}
+  .handoff .hd-item.add{color:#ffd3e1;border-color:rgba(255,122,201,.45)}
+  .handoff .hd-clear{color:var(--ok);font-size:11px;opacity:.9;padding:4px 0}
+
+  .artifact .tag{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-faint);font-weight:700;margin-bottom:8px}
+  .artifact .box{padding:14px 15px;border-radius:12px;background:#0d1326;border:1px solid var(--stroke);
+    font-size:13px;line-height:1.65;min-height:110px;color:var(--text);white-space:pre-wrap;transition:opacity .5s}
+  .box.dim{color:#9aa3c4}
+  .box.fadein{animation:fadein .6s ease}
+  @keyframes fadein{from{opacity:0}to{opacity:1}}
+  .caret{display:inline-block;width:8px;height:14px;background:var(--accent-2);vertical-align:-2px;animation:blink 1s infinite;margin-left:2px}
+  @keyframes blink{50%{opacity:0}}
+  .hl{background:rgba(255,122,201,.16);color:#ffd3e0;border-radius:4px;padding:0 2px;text-decoration:underline wavy rgba(255,122,201,.7)}
+  .kv{margin:8px 0 0;color:var(--text-dim);font-size:12px;line-height:1.6}
+  .kv b{color:var(--text)}
+  .kv .k{color:var(--accent-2);font-size:10.5px;text-transform:uppercase;letter-spacing:.7px}
+
+  .metrics{margin-top:22px;display:grid;grid-template-columns:1.4fr 1fr;gap:22px}
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+  .stat{padding:14px;border-radius:13px;background:var(--panel-2);border:1px solid var(--stroke)}
+  .stat .k{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-faint);font-weight:700}
+  .stat .v{font-family:var(--mono);font-size:23px;font-weight:800;margin-top:4px}
+  .stat .v small{font-size:12px;color:var(--text-faint);font-weight:600;margin-left:2px}
+  .stat .sub{font-size:10.5px;color:var(--text-faint);margin-top:3px}
+  .stat.good .v{color:var(--ok)}
+  .stat.bad .v{color:var(--bad)}
+  .chart-wrap{position:relative;padding:12px 16px 8px}
+  .chart-wrap svg{width:100%;height:200px;display:block}
+  .legend{display:flex;gap:16px;justify-content:center;padding:8px 0 0;font-size:11px;color:var(--text-faint)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .legend i{width:14px;height:3px;border-radius:2px;display:inline-block}
+
+  .logs{margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .log{padding:14px 18px;max-height:320px;overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.75}
+  .log .line{opacity:0;animation:rise .3s forwards}
+  @keyframes rise{to{opacity:1}}
+  .log .t{color:var(--text-faint)}
+  .log .ok{color:var(--ok)}
+  .log .w{color:var(--warn)}
+  .log .a{color:var(--accent-2)}
+  .log .r{color:var(--bad)}
+  .log .h{color:var(--hall)}
+
+  .verdict{margin-top:22px;padding:16px 18px;border-radius:16px;border:1px solid rgba(251,191,36,.4);
+    background:linear-gradient(135deg,rgba(251,191,36,.08),rgba(251,113,155,.06));display:none}
+  .verdict b{color:var(--warn)}
+  .footnote{margin-top:24px;text-align:center;font-size:12px;color:var(--text-faint)}
+  .skeylink{margin-top:12px;font-size:11.5px;color:var(--text-faint)}
+  .skeylink .w{color:var(--warn)} .skeylink .h{color:var(--hall)} .skeylink .g{color:var(--ok)}
+
+  .modal-bg{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;
+    background:rgba(4,6,12,.62);backdrop-filter:blur(6px)}
+  .modal-bg.open{display:flex}
+  .modal{width:470px;max-width:calc(100vw - 40px)}
+  .modal-body{padding:18px}
+  .field-row{display:grid;gap:6px;margin-bottom:14px}
+  .field-row label{font-size:10.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-faint);font-weight:700}
+  .field-row input{background:var(--bg-2);border:1px solid var(--stroke);color:var(--text);
+    border-radius:9px;padding:10px 12px;font:13px var(--mono);outline:none;width:100%}
+  .field-row input:focus{border-color:var(--accent)}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+  .hint{font-size:11px;color:var(--text-faint);line-height:1.5}
+
+  @media(max-width:980px){.lanes,.metrics,.logs{grid-template-columns:1fr}.intro{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">AI</div>
+    <div>
+      <h1>Agents&nbsp;vs.&nbsp;Agentic</h1>
+      <div class="sub">The memory problem, made visible</div>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="seg" id="modeSeg">
+      <button data-mode="sim" class="active">Simulated</button>
+      <button data-mode="live">Live LLM</button>
+    </div>
+    <div class="field">
+      <label for="speed">Speed</label>
+      <input type="range" id="speed" min="0.4" max="2.4" step="0.1" value="1">
+      <span class="val" id="speedVal">1x</span>
+    </div>
+    <div class="field">
+      <label for="depth">Depth</label>
+      <input type="range" id="depth" min="2" max="7" step="1" value="5">
+      <span class="val" id="depthVal">5</span>
+    </div>
+    <button class="btn ghost" id="settingsBtn">API settings</button>
+    <button class="btn" id="runBtn">Run comparison</button>
+  </div>
+</header>
+
+<main>
+  <section class="intro">
+    <div>
+      <h2>One mind vs. the <em>telephone chain</em>.</h2>
+      <p>
+        A single <b>Agent</b> reasons inside one context window — everything it knows stays coherent to the end.
+        <b>Agentic</b> systems can do far more, but every hand-off from one agent to the next <span style="color:var(--warn)">compresses</span>,
+        <span style="color:var(--warn)">truncates</span> and <span style="color:var(--warn)">quietly rewrites</span> the message. Watch how <em>fidelity</em> —
+        the share of true facts that survive — decays with every hop.
+      </p>
+    </div>
+    <div class="taskcard">
+      <div class="k">Shared mission</div>
+      <div class="v">Plan the team picnic at the park - 8 easy facts every plan must get right.</div>
+    </div>
+  </section>
+
+  <section class="panel truth">
+    <div class="gt-title">Source of truth — <b>verified facts</b> a reviewer checks each answer against</div>
+    <div class="chips" id="truthChips"></div>
+  </section>
+
+  <p class="skeylink">
+    Colour key in the chain:
+    <span class="g">●</span> kept &nbsp;·&nbsp;
+    <span class="w">●</span> dropped during a hop &nbsp;·&nbsp;
+    <span class="h">●</span> hallucinated (asserted with confidence, never true)
+  </p>
+
+  <section class="lanes" style="margin-top:18px">
+    <section class="panel">
+      <div class="panel-head">
+        <span class="badge single">AI AGENT</span>
+        <span class="panel-title">One agent · one memory</span>
+        <span class="panel-sub">1 context window</span>
+      </div>
+      <div class="agent-scene">
+        <div class="stage-holder">
+          <div class="icon">A</div>
+          <div class="meta">
+            <div class="nm">Overseer</div>
+            <div class="ds">Plans, researches and writes within a single context window. Nothing is handed off.</div>
+          </div>
+          <div class="ctx">
+            <div class="lbl"><span>Context</span><b><span id="singleCtxPct">0</span>%</b></div>
+            <div class="track"><div class="fill" id="ctxFillSingle"></div></div>
+          </div>
+        </div>
+        <div class="artifact">
+          <div class="tag">Final deliverable</div>
+          <div class="box dim" id="outSingle">Press "Run comparison" — both paths execute the same mission.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span class="badge agentic">AGENTIC AI</span>
+        <span class="panel-title">Many agents · chained memory</span>
+        <span class="panel-sub" id="pipeDepthLbl">5 hops</span>
+      </div>
+      <div class="agent-scene">
+        <div class="handoff" id="handoff">
+          <div class="ho-head">
+            <span class="ho-ico">&#8644;</span>
+            <span class="ho-txt" id="hoTxt"></span>
+            <span class="ho-d" id="hoDet"></span>
+            <span class="ho-actions">
+              <button class="btn go" id="hoGo">Go to next agent</button>
+              <button class="btn ghost skip" id="hoSkip" title="Advance through all remaining hops">Skip all</button>
+            </span>
+          </div>
+          <div class="ho-details" id="hoDetails"></div>
+        </div>
+        <div class="nodes" id="nodes"></div>
+        <div class="artifact">
+          <div class="tag">Deliverable produced by the last agent in the chain</div>
+          <div class="box dim" id="agenticOut">The pipeline waits for a run — each node only ever sees the summary passed to it.</div>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section class="metrics">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Fidelity across depth</span>
+        <span class="panel-sub">% of ground-truth facts surviving</span>
+      </div>
+      <div class="legend">
+        <span><i style="background:#22d3ee"></i> Single agent</span>
+        <span><i style="background:#fbbf24"></i> Agentic pipeline</span>
+      </div>
+      <div class="chart-wrap" id="chart"></div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat good">
+        <div class="k">Single-agent fidelity</div>
+        <div class="v"><span id="mSingleFid">-</span><small>%</small></div>
+        <div class="sub">correct facts at the end</div>
+      </div>
+      <div class="stat bad">
+        <div class="k">Agentic fidelity</div>
+        <div class="v"><span id="mPipeFid">-</span><small>%</small></div>
+        <div class="sub"><span id="pipeLost">- lost</span> · <span id="pipeHalls">- hallucinated</span></div>
+      </div>
+      <div class="stat">
+        <div class="k">Facts in final context</div>
+        <div class="v"><span id="mCtxFacts">-</span><small>units</small></div>
+        <div class="sub">of the last agent's window</div>
+      </div>
+      <div class="stat good">
+        <div class="k">Ground-truth kept</div>
+        <div class="v"><span id="mKept">-</span><small>of <span id="mTotal">-</span></small></div>
+        <div class="sub">true facts surviving the chain</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="verdict" id="verdict"></div>
+
+  <section class="logs">
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Agent log</span><span class="panel-sub">single</span></div>
+      <div class="log" id="logSingle"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Pipeline log</span><span class="panel-sub">agentic</span></div>
+      <div class="log" id="logPipe"></div>
+    </div>
+  </section>
+
+  <p class="footnote">Simulated by default — toggle <b>Live LLM</b> and configure an API key to let real agents degrade the message chain.</p>
+</main>
+
+<div class="modal-bg" id="modal">
+  <div class="modal panel">
+    <div class="panel-head"><span class="panel-title">Live LLM backend</span><span class="panel-sub">OpenAI-compatible /chat/completions</span></div>
+    <div class="modal-body">
+      <div class="field-row">
+        <label>Base URL</label>
+        <input id="cfgBase" type="text" placeholder="https://api.openai.com/v1" value="https://api.openai.com/v1">
+      </div>
+      <div class="field-row">
+        <label>API key</label>
+        <input id="cfgKey" type="password" placeholder="sk-...">
+      </div>
+      <div class="field-row">
+        <label>Model</label>
+        <input id="cfgModel" type="text" placeholder="gpt-4o-mini" value="gpt-4o-mini">
+      </div>
+      <div class="hint">Each agent issues a real completion fed the previous agent's summary, so the telephone effect is genuine. A key, base URL and model are required for Live mode.</div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="modalClose">Cancel</button>
+        <button class="btn" id="modalSave">Save &amp; use</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================== DATA ============================== */
+const GROUND_TRUTH = [
+  { id:"l1", cat:"location",  text:"Location is Riverside Park.",                 imp:10 },
+  { id:"t1", cat:"timing",    text:"Day: Friday, June 12.",                        imp:9  },
+  { id:"p1", cat:"people",    text:"Time: 2pm to 6pm.",                            imp:8  },
+  { id:"b1", cat:"people",    text:"60 teammates from Design are invited.",        imp:8  },
+  { id:"f1", cat:"budget",    text:"Budget cap is $600.",                          imp:7  },
+  { id:"a1", cat:"food",      text:"Food: barbecue and slaw.",                     imp:6  },
+  { id:"r1", cat:"activities",text:"Tug-of-war and soccer are planned.",           imp:5  },
+  { id:"w1", cat:"logistics", text:"Pavilion A is already pre-booked.",            imp:5  },
+];
+
+const HALLUCPOOL = [
+  "Location changed to the Downtown Beach Club.",
+  "Moved to Saturday, June 13 with a fireworks night.",
+  "Only 6 people will actually show up.",
+  "Budget ballooned to $1,800 after renting a bouncy castle.",
+  "Grill cancelled; ordering a pizza delivery instead.",
+  "600 people are now expected - a bus is hired.",
+  "Tug-of-war replaced with a surprise trampoline pit.",
+  "Everyone must bring their own chair.",
+];
+
+const NAMED_ROLES = [
+  { role:"Orchestrator", note:"splits the mission into work" },
+  { role:"Planner",      note:"sequences the work" },
+  { role:"Researcher",   note:"gathers evidence" },
+  { role:"Analyst",      note:"weighs trade-offs" },
+  { role:"Writer",       note:"drafts the plan" },
+  { role:"Critic",       note:"checks the draft" },
+  { role:"Executor",     note:"finalises the output" },
+];
+
+const MISSION = "Plan the team's summer picnic at the park.";
+
+/* ============================== STATE ============================== */
+let mode = "sim", depth = 5, speed = 1, running = false;
+let hopResolvers = [], skipChain = false;
+let savedCfg = null;
+try { savedCfg = JSON.parse(localStorage.getItem("liveCfg") || "null"); } catch(e) { savedCfg = null; }
+if (savedCfg) {
+  if (savedCfg.base)  document.getElementById("cfgBase").value = savedCfg.base;
+  if (savedCfg.key)   document.getElementById("cfgKey").value = savedCfg.key;
+  if (savedCfg.model) document.getElementById("cfgModel").value = savedCfg.model;
+}
+
+/* ============================== HELPERS ============================== */
+const $  = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms / speed));
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function wordCount(s){ return (s || "").trim().split(/\s+/).filter(Boolean).length; }
+function rnd(n){ return Math.random() * n; }
+function pick(arr){ return arr[Math.floor(Math.random() * arr.length)]; }
+
+function addLog(div, html, cls){
+  const line = document.createElement("div");
+  line.className = "line";
+  if (cls) line.classList.add(cls);
+  const t = new Date().toLocaleTimeString([], {hour12:false});
+  line.innerHTML = '<span class="t">[' + t + ']</span> ' + html;
+  div.appendChild(line);
+  div.scrollTop = div.scrollHeight;
+}
+
+function typeInto(el, text){
+  el.classList.remove("dim");
+  el.textContent = "";
+  el.innerHTML = '<span class="caret"></span>';
+  const caret = el.querySelector(".caret");
+  let i = 0;
+  return new Promise(res => {
+    const iv = setInterval(() => {
+      i++;
+      caret.insertAdjacentText("beforebegin", text.slice(i-1, i));
+      if (i >= text.length){ clearInterval(iv); caret.remove(); res(); }
+    }, 16 / speed);
+  });
+}
+
+function showHtml(el, html){
+  el.classList.remove("dim");
+  el.innerHTML = html;
+  el.classList.remove("fadein");
+  void el.offsetWidth;
+  el.classList.add("fadein");
+}
+
+/* ============================== BUILD UI ============================== */
+function renderTruth(){
+  document.getElementById("truthChips").innerHTML = GROUND_TRUTH.map(f =>
+    '<span class="chip true" data-id="' + f.id + '"><span class="dot"></span>' + esc(f.text) + '</span>'
+  ).join("");
+}
+
+function markLost(id){
+  const chip = document.querySelector('.chip[data-id="' + id + '"]');
+  if (chip && !chip.classList.contains("lost")) chip.classList.add("lost");
+}
+
+function buildNodes(){
+  const box = document.getElementById("nodes");
+  box.innerHTML = "";
+  for (let i = 0; i < depth; i++){
+    if (i > 0){
+      const ar = document.createElement("div");
+      ar.className = "arrow";
+      ar.textContent = "\u2192";
+      box.appendChild(ar);
+    }
+    const r = NAMED_ROLES[i % NAMED_ROLES.length];
+    const el = document.createElement("div");
+    el.className = "node";
+    el.id = "node" + i;
+    el.innerHTML =
+      '<div class="role">' + r.role + '</div>' +
+      '<div class="n">Agent ' + (i+1) + '</div>' +
+      '<div class="note">' + r.note + '</div>' +
+      '<div class="ctx"><div class="lbl"><span>ctx</span><b><span id="npc' + i + '">0</span>%</b></div>' +
+      '<div class="track"><div class="fill" id="nfill' + i + '"></div></div></div>' +
+      '<div class="hopstat" id="nhs' + i + '"></div>';
+    box.appendChild(el);
+  }
+  document.getElementById("pipeDepthLbl").textContent = depth + " hops";
+}
+
+function setCtx(fill, pctEl, pct){
+  fill.style.width = Math.min(100, pct) + "%";
+  fill.className = "fill" + (pct > 92 ? " danger" : pct > 72 ? " hot" : "");
+  pctEl.textContent = Math.round(Math.min(100, pct));
+}
+function setSingleCtx(pct){ setCtx(document.getElementById("ctxFillSingle"), document.getElementById("singleCtxPct"), pct); }
+function setNodeCtx(i, pct){ const f = document.getElementById("nfill" + i); if (f) setCtx(f, document.getElementById("npc" + i), pct); }
+function setHopStat(i, html, good){ const s = document.getElementById("nhs" + i); if (s){ s.className = "hopstat" + (good ? " good" : ""); s.innerHTML = html; } }
+
+function showHandoff(i){
+  const from = NAMED_ROLES[i % NAMED_ROLES.length].role;
+  const to = NAMED_ROLES[(i + 1) % NAMED_ROLES.length].role;
+  document.getElementById("hoTxt").textContent = "Hand-off  Agent " + (i+1) + " (" + from + ")  \u2192  Agent " + (i+2) + " (" + to + ")";
+  document.getElementById("hoDet").textContent = "summary in transit \u2026";
+  document.getElementById("handoff").classList.add("show");
+}
+function hideHandoff(){
+  document.getElementById("handoff").classList.remove("show");
+}
+function claimHop(){
+  if (skipChain){ return Promise.resolve(); }
+  return new Promise(function(res){ hopResolvers.push(res); });
+}
+function renderHopDetails(hop, live){
+  const box = document.getElementById("hoDetails");
+  let html = "";
+  const contextLoss = (hop.losses || []).filter(l => l.reason === "context");
+  const driftLoss   = (hop.losses || []).filter(l => l.reason === "drift");
+  const added       = hop.added || [];
+
+  if (live){
+    const wIn = hop.received, wOut = hop.produced;
+    const diff = Math.max(0, wIn - wOut);
+    html += '<div class="hd-group"><div class="hd-label"><span class="hd-dot lost" style="background:var(--warn)"></span>Dropped &mdash; lossy compression &nbsp;<span class="ho-reason">' +
+      wIn + ' &rarr; ' + wOut + ' words (' + (diff / Math.max(1, wIn) * 100).toFixed(0) + '% smaller)</span></div></div>';
+  } else {
+    if (contextLoss.length){
+      html += '<div class="hd-group"><div class="hd-label"><span class="hd-dot" style="background:var(--warn)"></span>DROPPED &mdash; MEMORY CAPACITY &nbsp;<span class="ho-reason">context window</span></div>' +
+        '<div class="hd-items">' + contextLoss.map(l => '<span class="hd-item lost">' + esc(l.text) + '</span>').join("") + '</div></div>';
+    }
+    if (driftLoss.length){
+      html += '<div class="hd-group"><div class="hd-label"><span class="hd-dot" style="background:var(--text-faint)"></span>DROPPED &mdash; MEMORY DECAY &nbsp;<span class="ho-reason">attention / retention</span></div>' +
+        '<div class="hd-items">' + driftLoss.map(l => '<span class="hd-item lost">' + esc(l.text) + '</span>').join("") + '</div></div>';
+    }
+    if (added.length){
+      html += '<div class="hd-group"><div class="hd-label"><span class="hd-dot" style="background:var(--hall)"></span>ADDED &mdash; HALLUCINATION &nbsp;<span class="ho-reason">fabricated to fill a gap</span></div>' +
+        '<div class="hd-items">' + added.map(a => '<span class="hd-item add">' + esc(a.text) + '</span>').join("") + '</div></div>';
+    }
+    if (!contextLoss.length && !driftLoss.length && !added.length){
+      html += '<div class="hd-clear">Nothing dropped, nothing invented &mdash; the summary passed through intact.</div>';
+    }
+  }
+  box.innerHTML = html || "";
+}
+
+function resetUI(){
+  renderTruth();
+  document.getElementById("logSingle").innerHTML = "";
+  document.getElementById("logPipe").innerHTML = "";
+  document.getElementById("outSingle").textContent = "Running...";
+  document.getElementById("outSingle").className = "box dim";
+  document.getElementById("agenticOut").textContent = "Running...";
+  document.getElementById("agenticOut").className = "box dim";
+  document.getElementById("verdict").style.display = "none";
+  setSingleCtx(0);
+  for (let i = 0; i < depth; i++){ setNodeCtx(i, 0); setHopStat(i, ""); }
+  singleCurve = []; pipeCurve = [];
+  skipChain = false; hopResolvers = [];
+  hideHandoff();
+  drawChart();
+  renderStats("-", "-", "-", "-", "-", "-", "-");
+}
+
+/* ============================== CHART ============================== */
+let singleCurve = [], pipeCurve = [];
+function drawChart(){
+  const c = document.getElementById("chart");
+  const W = 640, H = 200, P = 34;
+  const gw = Math.max(320, c.clientWidth || 640);
+  const gx = x => P + x * (gw - 2 * P) / Math.max(1, depth);
+  const gy = y => H - P - y * (H - 2 * P) / 100;
+  let s = '<svg viewBox="0 0 ' + gw + ' 200" width="100%" height="200" preserveAspectRatio="xMidYMid meet">';
+  for (let g = 0; g <= 4; g++){
+    const yv = g * 25;
+    s += '<line x1="' + P + '" y1="' + gy(yv) + '" x2="' + (gw - 4) + '" y2="' + gy(yv) + '" stroke="rgba(130,150,210,.08)"/>';
+    s += '<text x="6" y="' + (gy(yv) + 3) + '" fill="#62709a" font-size="9">' + yv + '%</text>';
+  }
+  s += '<text x="' + P + '" y="' + (H - 6) + '" fill="#62709a" font-size="9">GT</text>';
+  for (let i = 0; i <= depth; i++){
+    const xl = i === 0 ? "GT" : "h" + i;
+    s += '<text x="' + gx(i) + '" y="' + (H - 6) + '" fill="#62709a" font-size="9" text-anchor="middle">' + xl + '</text>';
+  }
+  const poly = (arr, color) => {
+    if (arr.length < 2) return "";
+    let d = "";
+    arr.forEach((y, i) => { d += (i ? "L" : "M") + gx(i) + " " + gy(y); });
+    let out = '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linecap="round"' + (color === "#fbbf24" ? ' stroke-dasharray="6 4"' : "") + '/>';
+    arr.forEach((y, i) => { out += '<circle cx="' + gx(i) + '" cy="' + gy(y) + '" r="3" fill="' + color + '"/>'; });
+    return out;
+  };
+  s += poly(singleCurve, "#22d3ee");
+  s += poly(pipeCurve, "#fbbf24");
+  s += "</svg>";
+  c.innerHTML = s;
+}
+
+function renderStats(sFid, pFid, kept, tot, lost, halls, ctxFacts){
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set("mSingleFid", sFid);
+  set("mPipeFid", pFid);
+  set("mKept", kept);
+  set("mTotal", tot);
+  set("pipeLost", lost + " lost");
+  set("pipeHalls", halls + " hallucinated");
+  set("mCtxFacts", ctxFacts);
+}
+
+/* ============================== DELIVERABLE TEXT ============================== */
+function groupByCat(facts){
+  const order = ["location","timing","people","budget","food","activities","logistics"];
+  const map = {};
+  order.forEach(c => { map[c] = []; });
+  facts.forEach(f => { (map[f.cat] = map[f.cat] || []).push(f); });
+  return order.map(c => ({ cat: c, items: map[c] || [] })).filter(g => g.items.length);
+}
+
+function planFromFacts(facts, hlHalls){
+  const groups = groupByCat(facts);
+  if (!groups.length) return "No facts survived the chain.";
+  let html = "";
+  groups.forEach(g => {
+    const label = g.cat.charAt(0).toUpperCase() + g.cat.slice(1);
+    html += '<div class="kv"><b>' + label + '</b>';
+    g.items.forEach(f => {
+      if (f.halluc && hlHalls){ html += '<br>\u00b7 <span class="hl">' + esc(f.text) + '</span>'; }
+      else html += '<br>\u00b7 ' + esc(f.text);
+    });
+    html += "</div>";
+  });
+  return html;
+}
+
+/* ============================== SIMULATION ============================== */
+function simSingle(){
+  const total = GROUND_TRUTH.length;
+  const kept = GROUND_TRUTH.filter(() => Math.random() > 0.055);
+  return { fid: kept.length / total * 100, kept: kept, total: total };
+}
+
+function simPipeline(){
+  const total = GROUND_TRUTH.length;
+  let facts = GROUND_TRUTH.map(f => ({ id: f.id, cat: f.cat, text: f.text, imp: f.imp, halluc: false }));
+  const hops = [];
+  for (let i = 0; i < depth; i++){
+    const cap = Math.max(3, Math.floor(total * (0.90 - 0.05 * i)));
+    const sorted = facts.slice().sort((a, b) => b.imp - a.imp);
+    const keepN = Math.min(sorted.length, cap);
+    const overflow = sorted.slice(keepN);
+    const keep = sorted.slice(0, keepN);
+    const pForget = 0.04 + 0.025 * i;
+    const pHall = Math.min(0.6, 0.4 + 0.04 * i);
+    const losses = [];
+    let forgot = 0, dropped = 0;
+    overflow.forEach(f => { if (!f.halluc){ losses.push({ id: f.id, text: f.text, reason: "context" }); } dropped++; });
+    const survived = [];
+    keep.forEach(f => {
+      if (f.halluc){ survived.push(f); return; }
+      if (Math.random() >= pForget){ survived.push(f); }
+      else { forgot++; losses.push({ id: f.id, text: f.text, reason: "drift" }); }
+    });
+    const added = [];
+    let invented = 0;
+    if (Math.random() < pHall){
+      const hf = { id: "h" + i, cat: pick(["location","timing","people","budget","food","activities","logistics"]), text: pick(HALLUCPOOL), imp: 7, halluc: true };
+      survived.push(hf);
+      added.push({ text: hf.text, reason: "halluc" });
+      invented++;
+    }
+    facts = survived;
+    const trueCount = facts.filter(f => !f.halluc).length;
+    hops.push({
+      idx: i, cap: cap, received: sorted.length, dropped: dropped,
+      forgot: forgot, invented: invented, losses: losses, added: added,
+      fid: trueCount / total * 100, kept: trueCount
+    });
+  }
+  const trueFinal = facts.filter(f => !f.halluc).length;
+  const hallsFinal = facts.filter(f => f.halluc);
+  return { hops: hops, finalFacts: facts, fid: trueFinal / total * 100, kept: trueFinal, halls: hallsFinal, total: total };
+}
+
+/* ============================== LIVE MODE ============================== */
+async function llmCall(messages, maxTokens){
+  const cfg = { base: document.getElementById("cfgBase").value.trim(),
+                key: document.getElementById("cfgKey").value.trim(),
+                model: document.getElementById("cfgModel").value.trim() };
+  if (!cfg.base || !cfg.key || !cfg.model) throw new Error("API not configured");
+  const res = await fetch(cfg.base.replace(/\/+$/, "") + "/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + cfg.key },
+    body: JSON.stringify({ model: cfg.model, messages: messages, temperature: 0.4, max_tokens: maxTokens || 300 })
+  });
+  if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()).slice(0, 200));
+  const data = await res.json();
+  return data.choices[0].message.content;
+}
+
+function factListForPrompt(){
+  return GROUND_TRUTH.map(f => "- " + f.text).join("\n");
+}
+
+async function liveSingle(){
+  const content = await llmCall([
+    { role: "system", content: "You are a senior product strategist. Write a crisp launch plan for the mission using ONLY the facts provided. Do not invent facts. Output 4-6 short bullets grouped by topic." },
+    { role: "user", content: "MISSION: " + MISSION + "\n\nVERIFIED FACTS:\n" + factListForPrompt() }
+  ], 400);
+  return { out: content, fid: null, kept: "-", total: GROUND_TRUTH.length };
+}
+
+async function livePipeline(){
+  const hops = [];
+  let incoming = "MISSION: " + MISSION + "\n\nVERIFIED FACTS:\n" + factListForPrompt();
+  for (let i = 0; i < depth; i++){
+    const r = NAMED_ROLES[i % NAMED_ROLES.length];
+    const content = await llmCall([
+      { role: "system", content: "You are " + r.role + " in a multi-agent planning team. Read the incoming brief carefully. Produce a SHORT hand-off summary (max 110 words) of the key facts and decisions you pass to the next agent. Only restate facts present in the brief; never invent new ones." },
+      { role: "user", content: incoming }
+    ], 300);
+    hops.push({ idx: i, role: r.role, received: wordCount(incoming), produced: wordCount(content), out: content });
+    incoming = content;
+  }
+  return { hops: hops, out: incoming };
+}
+
+async function liveReview(deliverable){
+  const resp = await llmCall([
+    { role: "system", content: "You are a strict fact-checker. Here is the mission: " + MISSION + ". Here are the ONLY verified facts:\n" + factListForPrompt() + "\nA deliverable follows. Score what percentage (0-100) of the verified facts appear correctly in it. Reply with ONLY a single integer." },
+    { role: "user", content: deliverable }
+  ], 30);
+  const m = resp.match(/\d{1,3}/);
+  const n = m ? Math.min(100, parseInt(m[0], 10)) : null;
+  return n;
+}
+
+/* ============================== ANIMATION ============================== */
+async function animateSingle(single){
+      addLog(document.getElementById("logSingle"), 'Overseer loads the brief: <b class="a">' + GROUND_TRUTH.length + ' verified facts</b>. One context window, no hand-offs.', "a");
+  await sleep(500);
+  setSingleCtx(58);
+  await sleep(450);
+  addLog(document.getElementById("logSingle"), "Reasoning in a single pass - every fact stays in working memory.");
+  await sleep(600);
+  const kept = single.kept.map(f => ({ cat: f.cat, text: f.text, halluc: false }));
+  const html = planFromFacts(kept, false);
+  showHtml(document.getElementById("outSingle"), html);
+  const keptN = single.kept.length;
+  addLog(document.getElementById("logSingle"), 'Wrote deliverable. Retained <b class="ok">' + keptN + " of " + single.total + '</b> facts — fidelity ' + single.fid.toFixed(0) + '%.', "ok");
+  return single;
+}
+
+async function animatePipeline(pipe, live){
+  const logEl = document.getElementById("logPipe");
+  for (let i = 0; i < pipe.hops.length; i++){
+    const hop = pipe.hops[i];
+    const node = document.getElementById("node" + i);
+    $$(".node").forEach(n => n.classList.remove("active"));
+    node.classList.add("active");
+    await sleep(350);
+
+    if (live){
+      const wIn = hop.received, wOut = hop.produced;
+      setNodeCtx(i, Math.min(100, 45 + i * 7));
+      addLog(logEl, '<span class="a">Agent ' + (i+1) + ' (' + hop.role + ')</span> received <b>' + wIn + '</b> words, handed off <b>' + wOut + '</b> words.');
+      setHopStat(i, "-" + Math.max(0, wIn - wOut) + " words", wOut <= wIn);
+    } else {
+      const parts = [];
+      if (hop.dropped) parts.push('<b class="w">-' + hop.dropped + ' dropped</b> (window overflow)');
+      if (hop.forgot) parts.push('<b class="w">-' + hop.forgot + ' forgotten</b> (attention drift)');
+      if (hop.invented) parts.push('<b class="h">+' + hop.invented + ' invented</b>');
+      const pct = Math.min(100, (hop.received / hop.cap) * 100);
+      setNodeCtx(i, pct);
+      setHopStat(i, parts.join(" &nbsp;"));
+      addLog(logEl,
+        '<span class="a">Agent ' + (i+1) + ' (' + hop.role + ')</span> ' +
+        (i === 0 ? 'read the full brief' : 'read the previous summary') +
+        ' &mdash; ' + hop.received + ' facts in a window that holds ' + hop.cap +
+        (parts.length ? ' &mdash; ' + parts.join(", ") : '') +
+        '. Fidelity now <b class="' + (hop.fid > 60 ? "ok" : "w") + '">' + hop.fid.toFixed(0) + '%</b>.'
+      );
+    }
+    await sleep(600);
+    hop.losses && hop.losses.forEach(o => markLost(o.id));
+
+    if (i < pipe.hops.length - 1){
+      if (skipChain){ continue; }
+      showHandoff(i);
+      renderHopDetails(hop, live);
+      await claimHop();
+      document.getElementById("hoDet").textContent = "delivered \u2714";
+      if (skipChain){ hideHandoff(); continue; }
+      await sleep(350);
+      hideHandoff();
+    }
+  }
+  $$(".node").forEach(n => n.classList.remove("active"));
+  await sleep(350);
+
+  if (live){
+    showHtml(document.getElementById("agenticOut"), '<div class="kv">' + esc(pipe.out) + "</div>");
+    addLog(logEl, '<span class="t">Last agent hands off the deliverable for review.</span>', "t");
+    return pipe;
+  }
+  const html = planFromFacts(pipe.finalFacts, true);
+  showHtml(document.getElementById("agenticOut"), html);
+  addLog(logEl, '<span class="t">Final deliverable assembled from what survived the chain.</span>', "t");
+  return pipe;
+}
+
+async function reviewer(single, pipe, live){
+  const logS = document.getElementById("logSingle");
+  const logP = document.getElementById("logPipe");
+  addLog(logS, 'Reviewer cross-checks the deliverable against all <b>' + GROUND_TRUTH.length + ' verified facts</b>.', "a");
+  addLog(logP, 'Reviewer cross-checks the deliverable against all <b>' + GROUND_TRUTH.length + ' verified facts</b>.', "a");
+  await sleep(650);
+
+  if (live){
+    const fS = await liveReview(single.out || "deliverable");
+    const fP = await liveReview(pipe.out || "deliverable");
+    addLog(logS, "Single agent scored <b class=\"ok\">" + (fS == null ? "?" : fS + "%") + "</b> fidelity.", "ok");
+    addLog(logP, "Pipeline scored <b class=\"w\">" + (fP == null ? "?" : fP + "%") + "</b> fidelity.", "w");
+    const sc = [100];
+    for (let i = 0; i < depth; i++) sc.push(fS == null ? 95 : fS);
+    singleCurve = sc;
+    const endP = fP == null ? 60 : fP;
+    const pp = [];
+    for (let i = 0; i <= depth; i++) pp.push(100 + (endP - 100) * (i / depth));
+    pipeCurve = pp;
+    drawChart();
+    renderStats(fS == null ? "-" : fS.toFixed(0), fP == null ? "-" : fP.toFixed(0), "-", GROUND_TRUTH.length, "?", "?", "-");
+    const v = document.getElementById("verdict");
+    v.innerHTML = 'Live run: the single agent kept coherence, while the ' + depth + '-hop pipeline produced "' +
+      (fP == null ? "a degraded summary" : fP + "% of the original facts") + '".';
+    v.style.display = "block";
+    return;
+  }
+
+  const singleKept = single.kept.length;
+  const pipeKept = pipe.kept;
+  const halls = pipe.halls.length;
+  const lost = GROUND_TRUTH.length - pipeKept;
+  addLog(logS, "Single agent: <b class=\"ok\">" + singleKept + " of " + single.total + "</b> facts correct (" + single.fid.toFixed(0) + "%).", "ok");
+  addLog(logP, "Pipeline: <b class=\"w\">" + pipeKept + " of " + pipe.total + "</b> facts correct (" + pipe.fid.toFixed(0) + "%)" +
+    (halls ? " - and it asserts " + halls + " invented fact" + (halls > 1 ? "s" : "") + " as true." : "."), "w");
+
+  singleCurve = [100];
+  for (let i = 0; i < depth; i++) singleCurve.push(single.fid);
+  pipeCurve = [100];
+  pipe.hops.forEach(h => pipeCurve.push(h.fid));
+  drawChart();
+  renderStats(single.fid.toFixed(0), pipe.fid.toFixed(0), pipeKept, pipe.total, lost, halls, pipe.finalFacts.length);
+
+  const v = document.getElementById("verdict");
+  v.innerHTML =
+    'The <b>single agent</b> answered with <b>' + single.fid.toFixed(0) + '%</b> of the truth. The <b>agentic system</b> - more parallel, more scalable, more powerful - finished the same mission with only <b>' +
+    pipe.fid.toFixed(0) + '%</b> of the facts, and confidently asserted <b>' + halls + ' hallucinated "facts"</b> as real. Depth multiplies capability; it also multiplies forgetting.';
+  v.style.display = "block";
+}
+
+/* ============================== RUN ============================== */
+async function runDemo(){
+  if (running) return;
+  running = true;
+  document.getElementById("runBtn").disabled = true;
+  resetUI();
+  try {
+    if (mode === "live"){
+      const key = document.getElementById("cfgKey").value.trim();
+      const base = document.getElementById("cfgBase").value.trim();
+      const model = document.getElementById("cfgModel").value.trim();
+      if (!key || !base || !model){
+        addLog(document.getElementById("logPipe"), '<b class="r">Live mode needs an API key, base URL and model.</b> Open "API settings".', "r");
+        openModal();
+        return;
+      }
+      addLog(document.getElementById("logSingle"), 'Live mode &mdash; real model: <b>' + esc(model) + '</b>.', "a");
+      addLog(document.getElementById("logPipe"), 'Live mode &mdash; real model: <b>' + esc(model) + '</b>.', "a");
+      await sleep(400);
+
+      const single = await liveSingle();
+      addLog(document.getElementById("logSingle"), 'Overseer delivered a single-pass plan (' + wordCount(single.out) + ' words).', "ok");
+      showHtml(document.getElementById("outSingle"), '<div class="kv">' + esc(single.out) + "</div>");
+      setSingleCtx(58);
+
+      const pipe = await livePipeline();
+      await animatePipeline(pipe, true);
+      await reviewer(single, pipe, true);
+    } else {
+      addLog(document.getElementById("logSingle"), 'Simulation &mdash; both paths receive the same ' + GROUND_TRUTH.length + ' verified facts.', "a");
+      addLog(document.getElementById("logPipe"), 'Simulation &mdash; both paths receive the same ' + GROUND_TRUTH.length + ' verified facts.', "a");
+      await sleep(500);
+
+      const single = simSingle();
+      await animateSingle(single);
+
+      const pipe = simPipeline();
+      await animatePipeline(pipe, false);
+      await reviewer(single, pipe, false);
+    }
+  } catch (err){
+    addLog(document.getElementById("logPipe"), '<b class="r">Error:</b> ' + esc(err.message || err), "r");
+    addLog(document.getElementById("logSingle"), '<b class="r">Run aborted.</b>', "r");
+  } finally {
+    running = false;
+    document.getElementById("runBtn").disabled = false;
+  }
+}
+
+/* ============================== WIRING ============================== */
+function setMode(m){
+  mode = m;
+  $$("#modeSeg button").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
+}
+$$("#modeSeg button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+
+document.getElementById("speed").addEventListener("input", e => {
+  speed = parseFloat(e.target.value);
+  document.getElementById("speedVal").textContent = speed.toFixed(1) + "x";
+});
+document.getElementById("depth").addEventListener("input", e => {
+  depth = parseInt(e.target.value, 10);
+  document.getElementById("depthVal").textContent = depth;
+  buildNodes();
+});
+document.getElementById("runBtn").addEventListener("click", runDemo);
+
+document.getElementById("hoGo").addEventListener("click", function(){
+  document.getElementById("hoDet").textContent = "delivered \u2714";
+  const arr = hopResolvers.splice(0);
+  arr.forEach(function(r){ r(); });
+});
+document.getElementById("hoSkip").addEventListener("click", function(){
+  skipChain = true;
+  const arr = hopResolvers.splice(0);
+  arr.forEach(function(r){ r(); });
+  hideHandoff();
+});
+
+function openModal(){ document.getElementById("modal").classList.add("open"); }
+function closeModal(){ document.getElementById("modal").classList.remove("open"); }
+document.getElementById("settingsBtn").addEventListener("click", openModal);
+document.getElementById("modalClose").addEventListener("click", closeModal);
+document.getElementById("modalSave").addEventListener("click", () => {
+  const cfg = {
+    base: document.getElementById("cfgBase").value.trim(),
+    key: document.getElementById("cfgKey").value.trim(),
+    model: document.getElementById("cfgModel").value.trim(),
+  };
+  try { localStorage.setItem("liveCfg", JSON.stringify(cfg)); } catch(e) {}
+  closeModal();
+  addLog(document.getElementById("logPipe"), '<span class="a">Live API config saved.</span>', "a");
+});
+document.getElementById("modal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
+window.addEventListener("resize", drawChart);
+
+buildNodes();
+renderTruth();
+drawChart();
+renderStats("-", "-", "-", GROUND_TRUTH.length, "-", "-", "-");
+</script>
+</body>
+</html>
